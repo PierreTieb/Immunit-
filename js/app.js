@@ -1,12 +1,46 @@
 const root=document.getElementById('app'),
-  homeBtn=document.getElementById('home'),backBtn=document.getElementById('back'),hud=document.getElementById('hud');
+  homeBtn=document.getElementById('home'),backBtn=document.getElementById('back'),hud=document.getElementById('hud'),prog=document.getElementById('prog');
 const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const el=(t,c='',h='',f)=>{const e=document.createElement(t);e.className=c;e.innerHTML=h;if(f)e.onclick=()=>f(e);return e};
-const show=(...n)=>{root.replaceChildren(...n);window.scrollTo(0,0)};
-const mix=a=>[...a].sort(()=>Math.random()-.5);
+const mix=a=>{const r=[...a];for(let i=r.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[r[i],r[j]]=[r[j],r[i]]}return r};
 const tone=i=>['g','y','o'][i%3];
 const row=(...n)=>{const r=el('div','row');r.append(...n);return r};
 const ix=c=>CAS.indexOf(c);
+const replay=(e,c)=>{e.classList.remove(c);void e.offsetWidth;e.classList.add(c)};   // relance une animation CSS
+const glide=(e,block='start')=>e.scrollIntoView({behavior:reduce?'auto':'smooth',block});
+
+/* ---------- Écrans, minuteur et verrou ---------- */
+let timer=0,lock=false;                                 // lock : pendant l'affichage du ✓, aucun autre clic n'est pris en compte
+const later=(f,ms)=>{clearTimeout(timer);timer=setTimeout(f,ms)};
+const LAYERS='.overlay,.lvl,.zoom';
+function show(...n){
+  clearTimeout(timer);lock=false;
+  document.querySelectorAll(LAYERS).forEach(o=>o.remove());
+  root.replaceChildren(...n);window.scrollTo(0,0);replay(root,'enter');
+}
+
+/* fenêtre par-dessus l'écran ; les clics trop rapides (double-clic) sont ignorés */
+function layer(cls,content,close,delay=450){
+  const o=el('div',cls),t0=Date.now();
+  if(typeof content==='string')o.innerHTML=content;else o.append(...content);
+  o.tabIndex=-1;o.setAttribute('role','dialog');
+  o.onclick=ev=>{if(Date.now()-t0<delay)return;close(o,ev)};
+  document.body.append(o);o.focus({preventScroll:true});
+  return o;
+}
+const note=(t,f)=>layer('overlay','<div class="card">'+t+'</div><small>Touche l’écran pour continuer</small>',o=>{o.remove();if(f)f()});
+function confirmer(msg,oui){
+  const non=el('button','btn g','Non',()=>o.remove());
+  const o=layer('overlay',[el('div','card',msg),row(el('button','btn o','Oui',()=>{o.remove();oui()}),non)],(o,ev)=>{if(ev.target===o)o.remove()});
+  non.focus({preventScroll:true});
+}
+/* clavier : Échap, Entrée ou Espace ferment la fenêtre du dessus */
+document.addEventListener('keydown',ev=>{
+  const o=[...document.querySelectorAll(LAYERS)].pop();
+  if(!o||!['Escape','Enter',' '].includes(ev.key))return;
+  if(ev.key!=='Escape'&&o.contains(ev.target)&&ev.target.closest('button'))return;   // bouton de la fenêtre : comportement normal
+  ev.preventDefault();o.click();
+});
 
 /* ---------- Sauvegarde (étoiles et meilleurs scores par cas) ---------- */
 const KEY='immunite-svt-v1';
@@ -27,27 +61,40 @@ function info(){
   return{d,t,i,n:i+1,nom:NIVEAUX[i].nom,b,last,pct:last?100:Math.round((t-a)/(b-a)*100)};
 }
 
-/* ---------- Partie en cours : points, série, erreurs ---------- */
+/* ---------- Partie en cours : points, série, erreurs, progression ---------- */
 let run=null;
-const hudUpdate=()=>{hud.textContent=run?'⭐ '+run.pts+' pts'+(run.streak>1?'  🔥 ×'+run.streak:''):''};
-const newRun=()=>{run={pts:0,err:0,streak:0,slip:false};hudUpdate()};
-const win=()=>{if(!run)return;
-  if(run.slip){run.streak=0;run.pts+=5}else{run.streak++;run.pts+=10+5*Math.min(run.streak-1,3)}
-  run.slip=false;hudUpdate()};
+const hudUpdate=()=>{
+  hud.textContent=run?'⭐ '+run.pts+' pts'+(run.streak>1?'  🔥 ×'+run.streak:''):'';
+  prog.hidden=!run;if(run)prog.firstElementChild.style.width=run.got.size/run.n*100+'%';
+};
+const newRun=c=>{run={pts:0,err:0,streak:0,slip:false,got:new Set(),n:qn(c),order:mix(c.steps.map(x=>x.ok)),over:false};hudUpdate()};
+/* chaque question ne rapporte des points qu'une fois (même si on revient en arrière) */
+const win=k=>{if(!run||run.got.has(k))return 0;run.got.add(k);let p;
+  if(run.slip){run.streak=0;p=5}else{run.streak++;p=10+5*Math.min(run.streak-1,3)}
+  run.pts+=p;run.slip=false;hudUpdate();replay(hud,'bump');return p};
 const slip=()=>{if(!run)return;run.err++;run.slip=true;run.streak=0;hudUpdate()};
+const enCours=()=>run&&!run.over&&(run.got.size||run.err);
+const quitter=f=>()=>enCours()?confirmer('Quitter ce cas ? Ta progression sera perdue.',f):f();
 
-const bad=e=>{if(e.classList.contains('bad'))return;e.classList.add('bad');slip()};
-const good=(e,f)=>{win();e.classList.add('ok');root.style.pointerEvents='none';
-  setTimeout(()=>{e.classList.remove('ok');root.style.pointerEvents='';f()},1000)};
+/* « +10 » qui s'envole du bouton */
+const plus=(e,p)=>{if(!p||reduce)return;
+  const r=e.getBoundingClientRect(),f=el('span','plus','+'+p);
+  f.style.left=r.left+r.width/2+'px';f.style.top=r.top+'px';
+  document.body.append(f);setTimeout(()=>f.remove(),1000)};
 
-/* ---------- Bouton retour ---------- */
+const off=e=>{e.classList.add('off');e.disabled=true};
+const bad=e=>{if(lock||e.disabled)return false;e.classList.add('bad');off(e);replay(e,'shake');slip();return true};
+const good=(e,k,f)=>{if(lock)return;plus(e,win(k));e.classList.add('ok');lock=true;
+  later(()=>{lock=false;e.classList.remove('ok');f()},650)};
+
+/* ---------- Boutons de l'en-tête ---------- */
 let backFn=null;
-const nav=b=>{backFn=b;backBtn.hidden=!b};
-backBtn.onclick=()=>backFn&&backFn();
+const nav=b=>{backFn=b;backBtn.hidden=!b;homeBtn.hidden=!b};   // pas de bouton Accueil… sur l'accueil
+backBtn.onclick=()=>{if(!lock&&backFn)backFn()};
+homeBtn.onclick=()=>{if(!lock)quitter(start)()};
 
 /* ---------- Accueil ---------- */
 function start(){
-  document.querySelectorAll('.overlay,.lvl,.zoom').forEach(o=>o.remove());
   run=null;hudUpdate();nav(null);
   const f=info();
   const card=el('div','card','<div class="lc"><div class="lc-badge">'+badge(f.n)+'</div><div><b>Niveau '+f.n+'</b><br>'+f.nom
@@ -56,20 +103,21 @@ function start(){
   show(el('h1','titre','L’immunité'),card,
     row(el('button','btn g','Rappel<small>le schéma bilan</small>',rappel),
         el('button','btn o','Teste<small>3 cas d’entraînement</small>',menu)),
-    row(el('button','btn y','↺ Recommencer à zéro',()=>{
-      if(confirm('Effacer ton niveau et tous tes scores pour recommencer à 0 ?')){reset();start()}})));
+    el('button','lien','↺ Recommencer à zéro',()=>
+      confirmer('Effacer ton niveau et tous tes scores pour recommencer à 0 ?',()=>{reset();start()})));
 }
 
 /* ---------- Rappel : schéma bilan ---------- */
 function zoom(){
-  const z=el('div','zoom','<img src="schema-bilan.jpg" alt="Schéma bilan de la réaction immunitaire, agrandi">');
-  z.append(el('button','btn y','✕ Fermer',()=>z.remove()));
-  document.body.append(z);
+  const img=el('img');img.src='schema-bilan.jpg';img.alt='Schéma bilan de la réaction immunitaire, agrandi';
+  layer('zoom',[img,el('button','btn y','✕ Fermer')],o=>o.remove());       // un clic n'importe où (ou Échap) ferme
 }
 function rappel(){
   nav(start);
-  show(el('h2','','Rappel : la réaction immunitaire'),
-    el('div','card schema','<img src="schema-bilan.jpg" alt="Schéma bilan de la réaction immunitaire : réponse immédiate non spécifique avec le phagocyte, réponse lente et spécifique avec les lymphocytes B et T"><small>Touche le schéma pour l’agrandir</small>',zoom));
+  const sc=el('div','card schema','<img src="schema-bilan.jpg" alt="Schéma bilan de la réaction immunitaire : réponse immédiate non spécifique avec le phagocyte, réponse lente et spécifique avec les lymphocytes B et T"><small>Touche le schéma pour l’agrandir</small>',zoom);
+  sc.tabIndex=0;sc.setAttribute('role','button');
+  sc.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();zoom()}};
+  show(el('h2','','Rappel : la réaction immunitaire'),sc);
 }
 
 /* ---------- Teste : les 3 cas ---------- */
@@ -103,11 +151,10 @@ function aide(){
 
 /* ---------- Feux d'artifice de niveau ---------- */
 function levelUp(n,k){
-  const th=['P','LT','A'][k%3],t0=Date.now();
-  const o=el('div','lvl','<canvas></canvas><div class="lvl-in"><small>Nouveau niveau !</small><div class="lvl-badge">'+badge(n)+'</div><h2>Niveau '+n+'</h2><p>'+NIVEAUX[n-1].nom+'</p><small>Touche l’écran pour continuer</small></div>');
+  const th=['P','LT','A'][k%3];
   let raf=0;
-  o.onclick=()=>{if(Date.now()-t0<900)return;cancelAnimationFrame(raf);o.remove()};
-  document.body.append(o);
+  const o=layer('lvl','<canvas></canvas><div class="lvl-in"><small>Nouveau niveau !</small><div class="lvl-badge">'+badge(n)+'</div><h2>Niveau '+n+'</h2><p>'+NIVEAUX[n-1].nom+'</p><small>Touche l’écran pour continuer</small></div>',
+    o=>{cancelAnimationFrame(raf);o.remove()},900);
   if(reduce)return;
   const cv=o.querySelector('canvas'),ctx=cv.getContext('2d'),U=devicePixelRatio||1;
   const W=cv.width=Math.round(innerWidth*U),H=cv.height=Math.round(innerHeight*U);
@@ -119,6 +166,7 @@ function levelUp(n,k){
     const a=i/per*6.283+Math.random()*.3,s=(2.5+Math.random()*3.5)*U*(1+lv*.12);
     P.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:Math.random()*6.28,vr:(Math.random()-.5)*.15,t:0,m:80+Math.random()*50,s:px*(.7+Math.random()*.6),i:imgs[(Math.random()*imgs.length)|0]})}};
   const tick=now=>{
+    if(!o.isConnected)return;
     const dt=Math.min(3,(now-last)/16.7);last=now;
     ctx.clearRect(0,0,W,H);
     if(sent<nR&&now>=next){R.push({x:W*(.15+Math.random()*.7),y:H,ty:H*(.12+Math.random()*.38),vy:-H*.014});sent++;next=now+gap}
@@ -138,17 +186,19 @@ function levelUp(n,k){
 
 /* ---------- Un cas ---------- */
 function story(c){
-  nav(menu);newRun();
+  nav(menu);newRun(c);
   show(el('div','card',c.intro),row(el('button','btn g','Suite',()=>ask(c))));
 }
 
 function ask(c){
-  nav(()=>story(c));
+  nav(quitter(()=>story(c)));
   const sub=row();
-  const a=el('button','btn g','Réaction inflammatoire<small>rapide et non-spécifique</small>',e=>c.lymph?bad(e):good(e,()=>cells(c)));
-  const b=el('button','btn o','Réaction immunitaire à médiation humorale<small>lente et spécifique</small>',()=>{
-    if(sub.children.length)return;
-    sub.replaceChildren(...['B','T'].map(l=>el('button','btn y','Lymphocyte '+l,e=>l===c.lymph?good(e,()=>consigne(c)):bad(e))));
+  const a=el('button','btn g','Réaction inflammatoire<small>rapide et non-spécifique</small>',e=>c.lymph?bad(e):good(e,'reac',()=>cells(c)));
+  const b=el('button','btn o','Réaction immunitaire à médiation humorale<small>lente et spécifique</small>',e=>{
+    if(lock||sub.children.length)return;
+    e.classList.add('sel');
+    sub.replaceChildren(...['B','T'].map(l=>el('button','btn y','Lymphocyte '+l,e=>l===c.lymph?good(e,'reac',()=>step(c,0,true)):bad(e))));
+    replay(sub,'appear');
   });
   show(el('h2','','Quelle réaction du système immunitaire est la plus adaptée pour ce cas ?'),row(a,b),sub);
 }
@@ -157,51 +207,55 @@ function cells(c){
   nav(()=>ask(c));
   show(el('h2','','Quelle cellule est impliquée dans cette réaction ?'),
     row(...[['LB','LB',MINI.LB],['LT','LT',MINI.LT],['P','Phagocyte',MINI.P]].map(([k,n,s])=>
-      el('button','fig',s+'<span>'+n+'</span>',e=>k==='P'?good(e,()=>consigne(c)):bad(e)))));
+      el('button','fig',s+'<span>'+n+'</span>',e=>k==='P'?good(e,'cell',()=>step(c,0,true)):bad(e)))));
 }
 
-function consigne(c){
-  show(el('div','overlay','<p>Consigne : choisis le nom qui correspond à l’étape de la réaction qui s’affiche.</p><small>Touche l’écran pour continuer</small>',()=>step(c,0)));
-}
-
-function note(t,f){
-  const n=el('div','overlay','<div class="card">'+t+'</div><small>Touche l’écran pour continuer</small>',()=>{n.remove();f()});
-  document.body.append(n);
-}
-
-/* étapes déjà réussies : restent affichées au-dessus, on les retrouve en faisant défiler la page */
-const hist=(c,n)=>c.steps.slice(0,n).flatMap((s,j)=>[
-  el('section','done','<span class="num">'+(j+1)+'</span><h3>'+s.ok+'</h3><div class="art">'+ART[s.art]+'</div><p>'+s.good+'</p>'),
-  el('div','down','↓')]);
-
-function step(c,i){
-  nav(()=>{if(i===0||confirm('Quitter ce cas ? Ta progression sera perdue.'))menu()});
-  const s=c.steps[i],L=mix(c.steps.map(x=>x.ok)),h=Math.ceil(L.length/2);
-  const mk=l=>el('button','btn '+tone(L.indexOf(l)),l,e=>{
-    if(l===s.ok)return good(e,()=>note(s.good,()=>i+1<c.steps.length?step(c,i+1):finish(c)));
-    slip();
-    note(s.ko.replace('{v}',VERBES[l]||''),()=>e.classList.add('off'));
-  });
+/* étape i : ajoutée sous les étapes déjà réussies (pas de reconstruction de la page) */
+function step(c,i,first){
+  nav(quitter(menu));
+  const s=c.steps[i],L=run.order,h=Math.ceil(L.length/2);
   const cur=el('section','cur');
+  const mk=l=>el('button','btn '+tone(L.indexOf(l)),l,e=>{
+    if(l===s.ok)return good(e,'s'+i,()=>done(c,i,cur));
+    if(!bad(e))return;
+    lock=true;later(()=>{lock=false;note(s.ko.replace('{v}',VERBES[l]||''))},450);
+  });
   cur.append(el('p','tag','Étape '+(i+1)+' sur '+c.steps.length),row(...L.slice(0,h).map(mk)),el('div','art',ART[s.art]),row(...L.slice(h).map(mk)));
-  show(...hist(c,i),cur);
-  if(i)cur.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});
+  if(i===0){
+    show(cur);
+    if(first)layer('overlay','<p>Consigne : choisis le nom qui correspond à l’étape de la réaction qui s’affiche.</p><small>Touche l’écran pour continuer</small>',o=>o.remove());
+  }else{
+    cur.classList.add('appear');
+    root.append(el('div','down appear','↓'),cur);
+    glide(cur);
+  }
+}
+
+/* étape réussie : la question se transforme sur place en carte bilan */
+function done(c,i,cur){
+  const s=c.steps[i],last=i+1===c.steps.length;
+  const d=el('section','done appear','<span class="num">'+(i+1)+'</span><h3>'+s.ok+'</h3><div class="art">'+ART[s.art]+'</div><p>'+s.good+'</p>');
+  const nx=el('button','btn g',last?'Voir mon résultat':'Étape suivante',()=>{if(lock)return;r.remove();last?finish(c):step(c,i+1)});
+  const r=row(nx);
+  cur.replaceWith(d,r);
+  glide(d);
+  nx.focus({preventScroll:true});
 }
 
 function finish(c){
+  if(!run)return;
   const k=ix(c),d=load(),p=d[k]||{},st=run.err===0?3:run.err<=2?2:1,rec=!!p.pts&&run.pts>p.pts;
   const l0=niveau(totalPts(d));
   d[k]={stars:Math.max(st,p.stars||0),pts:Math.max(run.pts,p.pts||0)};save(d);
   const t=totalPts(d),l1=niveau(t);
-  nav(menu);
+  run.over=true;nav(menu);
   const stars=[1,2,3].map(n=>'<span class="star'+(n<=st?' on':'')+'" style="animation-delay:'+(n*.25)+'s">'+(n<=st?'★':'☆')+'</span>').join('');
   const msg=st===3?'Sans faute, bravo !':st===2?'Très bien joué !':'Patient guéri ! Rejoue pour décrocher plus d’étoiles.';
-  const w=el('div','card win','<h2>Cas terminé !</h2><div class="stars">'+stars+'</div><p>'+msg+'</p><p><b>'+run.pts+' pts</b> · '+run.err+' erreur'+(run.err>1?'s':'')+(rec?' · 🎉 nouveau record !':'')
+  const w=el('div','card win appear','<h2>Cas terminé !</h2><div class="stars">'+stars+'</div><p>'+msg+'</p><p><b>'+run.pts+' pts</b> · '+run.err+' erreur'+(run.err>1?'s':'')+(rec?' · 🎉 nouveau record !':'')
     +'</p><p class="hint">Niveau '+(l1+1)+' · '+NIVEAUX[l1].nom+' · '+t+' pts au total</p><p class="hint">Fais défiler vers le haut pour revoir toutes les étapes.</p>');
-  show(...hist(c,c.steps.length),w,row(el('button','btn g','Retour au menu',menu),el('button','btn y','Rejouer ce cas',()=>story(c))));
-  w.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});
-  if(l1>l0)levelUp(l1+1,k);
+  root.append(el('div','down appear','↓'),w,row(el('button','btn g','Retour au menu',menu),el('button','btn y','Rejouer ce cas',()=>story(c))));
+  glide(w,'center');
+  if(l1>l0)later(()=>levelUp(l1+1,k),reduce?300:1500);   // après l'animation des étoiles
 }
 
-homeBtn.onclick=start;
 start();

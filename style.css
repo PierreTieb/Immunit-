@@ -9,34 +9,38 @@ h1,h2{font-weight:normal;margin:.5rem 0}
 h1{font-size:2rem}h2{font-size:1.4rem}
 .row{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem;width:100%}
 .card{background:rgba(255,255,255,.88);border:2px solid rgba(139,170,62,.5);border-radius:28px 8px 26px 10px;padding:1.2rem 1.5rem;max-width:640px;text-align:left}
-.btn,.word,.fig{font:inherit;color:var(--ink);border:0;cursor:pointer;position:relative;background:var(--vert);
+.btn,.fig{font:inherit;color:var(--ink);border:0;cursor:pointer;position:relative;background:var(--vert);
 padding:.7em 1.4em;border-radius:255px 18px 225px 18px/18px 225px 18px 255px;box-shadow:0 2px 0 rgba(90,70,30,.18);
-transform:rotate(-.8deg);transition:transform .15s}
+transform:rotate(-.8deg);transition:transform .15s,box-shadow .2s}
 .btn:nth-child(even){transform:rotate(.9deg);border-radius:20px 240px 18px 230px/230px 18px 240px 20px}
-.btn:hover,.fig:hover,.word:hover{transform:rotate(0) scale(1.05)}
-.btn:focus-visible,.fig:focus-visible,.word:focus-visible{outline:3px dashed #7a4b12;outline-offset:3px}
+@media(hover:hover){.btn:hover,.fig:hover{transform:rotate(0) scale(1.05)}}   /* pas d'effet « collé » sur écran tactile */
+.btn:focus-visible,.fig:focus-visible,.schema:focus-visible{outline:3px dashed #7a4b12;outline-offset:3px}
 .btn small{display:block;font-size:.8rem;opacity:.8}
 .g{background:var(--vert)}.y{background:var(--jaune)}.o{background:var(--orange)}
-.word{font-size:3rem;margin-top:15vh;padding:.4em 1.2em;background:var(--jaune)}
 .fig{width:170px;background:var(--jaune);display:flex;flex-direction:column;align-items:center;margin:.3rem}
 .fig svg{width:120px}
 .bad::after{content:"✕";position:absolute;top:-.55em;right:-.1em;color:#c0392b;font-size:2.2rem;font-weight:bold}
 .ok::after{content:"✓";position:absolute;top:-.6em;right:-.1em;color:#2e8b3d;font-size:2.4rem;font-weight:bold;animation:pop .45s ease-out}
 @keyframes pop{0%{transform:scale(0) rotate(-25deg);opacity:0}60%{transform:scale(1.35) rotate(5deg);opacity:1}100%{transform:scale(1) rotate(0)}}
 .off{background:rgba(150,145,130,.35)!important;color:#8a8473;pointer-events:none}
+.sel{box-shadow:0 0 0 3px #fff,0 0 0 6px rgba(222,127,44,.9)}
 .art{width:100%;max-width:460px;background:rgba(255,250,235,.55);border-radius:30px 10px 28px 12px;padding:.5rem}
 .art svg{width:100%;height:auto;display:block}
 .overlay{position:fixed;inset:0;z-index:9;background:rgba(244,251,240,.95);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:2rem;font-size:1.4rem;cursor:pointer}
 .overlay small{font-size:.9rem;opacity:.7}
-@media(prefers-reduced-motion:reduce){.ok::after,.star.on{animation:none}.btn,.fig,.word{transition:none}}
+.overlay:focus{outline:none}
+.overlay .btn{min-width:6em}
 
-/* HUD, rang, étapes, fin de cas */
-#hud{margin-left:auto;font-size:1.1rem;background:var(--jaune);padding:.2em .8em;border-radius:20px 8px 18px 8px}
+/* HUD, progression, étapes, fin de cas */
+#hud{margin-left:auto;font-size:1rem;white-space:nowrap;background:var(--jaune);padding:.2em .8em;border-radius:20px 8px 18px 8px}
 #hud:empty{display:none}
+#prog{position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(90,70,30,.12)}
+#prog i{display:block;height:100%;width:0;background:var(--orange);border-radius:0 4px 4px 0;transition:width .5s ease-out}
+header .btn{padding:.45em 1em;font-size:1rem;white-space:nowrap}
 .rank{margin:0;font-size:1.15rem}
 .cur{width:100%;display:flex;flex-direction:column;align-items:center;gap:1rem;scroll-margin-top:4.5rem}
 .tag{margin:0;font-size:.95rem;opacity:.75}
-.done{position:relative;width:100%;max-width:520px;padding:1rem 1rem .8rem;background:rgba(255,250,235,.6);border:2px dashed rgba(139,170,62,.65);border-radius:26px 8px 24px 10px}
+.done{position:relative;width:100%;max-width:520px;padding:1rem 1rem .8rem;background:rgba(255,250,235,.6);border:2px dashed rgba(139,170,62,.65);border-radius:26px 8px 24px 10px;scroll-margin-top:4.5rem}
 .done h3{font-weight:normal;font-size:1.15rem;margin:0 0 .5rem}
 .done .art{max-width:340px;margin:0 auto}
 .done p{margin:.6rem 0 0;font-size:.95rem}
@@ -47,9 +51,8 @@ transform:rotate(-.8deg);transition:transform .15s}
 .stars{font-size:3.2rem;line-height:1.1}
 .star{display:inline-block;color:#b8a98a}
 .star.on{color:#e0a21b;animation:pop .5s ease-out both}
-header .btn,#hud{white-space:nowrap}
-header .btn{padding:.45em 1em;font-size:1rem}
-#hud{font-size:1rem}
+/* téléphone : le schéma passe au-dessus de toutes les réponses */
+@media(max-width:600px){.cur .tag{order:-2}.cur .art{order:-1}}
 
 /* Accueil, niveaux, rappel, aide */
 .titre{margin:6vh 0 0;font-weight:normal;font-size:3rem;padding:.4em 1.2em;background:var(--jaune);border-radius:255px 18px 225px 18px/18px 225px 18px 255px;box-shadow:0 2px 0 rgba(90,70,30,.18);transform:rotate(-.8deg)}
@@ -59,10 +62,13 @@ header .btn{padding:.45em 1em;font-size:1rem}
 .lc b{font-size:1.25rem}
 .bar{height:12px;border-radius:8px;background:rgba(90,70,30,.15);overflow:hidden;margin:.4rem 0 .2rem;min-width:150px}
 .bar i{display:block;height:100%;background:var(--vert);border-radius:8px;transition:width .6s}
-.schema{padding:.8rem;text-align:center}
-.schema img{display:block;width:100%;height:auto;border-radius:12px;cursor:zoom-in}
+.lien{font:inherit;font-size:.9rem;color:var(--ink);background:none;border:0;padding:.3em .6em;margin-top:2rem;opacity:.6;text-decoration:underline;cursor:pointer}
+.lien:hover,.lien:focus-visible{opacity:1}
+.schema{padding:.8rem;text-align:center;cursor:zoom-in}
+.schema img{display:block;width:100%;height:auto;border-radius:12px}
 .schema small{display:block;margin-top:.5rem;opacity:.7}
-.zoom{position:fixed;inset:0;z-index:20;overflow:auto;background:rgba(30,20,10,.9)}
+.zoom{position:fixed;inset:0;z-index:20;overflow:auto;background:rgba(30,20,10,.9);cursor:zoom-out}
+.zoom:focus{outline:none}
 .zoom img{display:block;width:clamp(900px,160%,1580px);height:auto;background:#fff}
 .zoom .btn{position:fixed;top:.8rem;right:.8rem;z-index:21}
 .help{width:100%;max-width:640px;display:flex;flex-direction:column;gap:1rem}
@@ -75,12 +81,48 @@ header .btn{padding:.45em 1em;font-size:1rem}
 .lvls li{display:flex;align-items:center;gap:.8rem}
 .mb{width:46px;flex:none}
 .lvl{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;color:#fff6dc;background:radial-gradient(ellipse at center,#4a2f6b 0,#241638 75%)}
+.lvl:focus{outline:none}
 .lvl canvas{position:absolute;inset:0;width:100%;height:100%}
-.lvl-in{position:relative;display:flex;flex-direction:column;align-items:center;gap:.4rem;padding:1rem;pointer-events:none}
+.lvl-in{position:relative;display:flex;flex-direction:column;align-items:center;gap:.4rem;padding:1rem;pointer-events:none;text-shadow:0 2px 6px rgba(20,10,35,.95),0 0 14px rgba(20,10,35,.9)}
 .lvl-badge{width:min(55vw,220px);animation:pop .7s ease-out}
 .lvl h2{font-size:clamp(2.4rem,9vw,4rem);margin:.2rem 0;text-shadow:0 3px 0 rgba(0,0,0,.35)}
 .lvl p{font-size:1.5rem;margin:0}
-.lvl small{opacity:.75}
-@media(prefers-reduced-motion:reduce){.lvl-badge{animation:none}.bar i{transition:none}}
-.lvl-in{text-shadow:0 2px 6px rgba(20,10,35,.95),0 0 14px rgba(20,10,35,.9)}
 .lvl small{opacity:.9}
+
+/* Transitions et retours visuels */
+#app.enter,.appear{animation:enter .35s ease-out both}
+@keyframes enter{from{opacity:0;transform:translateY(12px)}}
+.overlay,.zoom,.lvl{animation:fade .25s ease-out}
+@keyframes fade{from{opacity:0}}
+.overlay .card{animation:rise .3s ease-out}
+@keyframes rise{from{transform:translateY(14px) scale(.97)}}
+.shake{animation:shake .4s ease-in-out}
+@keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+#hud.bump{animation:bump .4s ease-out}
+@keyframes bump{40%{transform:scale(1.25)}}
+.plus{position:fixed;z-index:12;font-size:1.7rem;font-weight:bold;color:#2e8b3d;text-shadow:0 0 4px #fff,0 0 8px #fff;pointer-events:none;animation:plus 1s ease-out forwards}
+@keyframes plus{from{opacity:0;transform:translate(-50%,0) scale(.6)}20%{opacity:1;transform:translate(-50%,-30px) scale(1.15)}to{opacity:0;transform:translate(-50%,-85px)}}
+
+/* Animations des schémas (groupes créés par an() dans art.js) */
+.art .seq,.art .breathe{transform-box:fill-box;transform-origin:center}
+.art .seq{animation:seq .5s ease-out both}
+@keyframes seq{from{opacity:0;transform:scale(.5)}}
+.art .breathe{animation:breathe 2.8s ease-in-out infinite alternate}
+@keyframes breathe{to{transform:scale(1.035)}}
+.art .near{animation:near 1.8s ease-in-out infinite alternate}
+@keyframes near{to{transform:translateX(7px)}}
+.art .toward{animation:toward 1.6s ease-in-out infinite alternate}
+@keyframes toward{to{transform:translateX(-8px)}}
+.art .drift{animation:drift 2.4s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate(12px,-3px)}}
+.art .bob{animation:bob 2.2s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-5px)}}
+.art .spin{transform-box:view-box;animation:spin 14s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.art .flow{animation:flow 1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-13}}
+.art .flow2{animation:flow2 .8s linear infinite}
+@keyframes flow2{to{stroke-dashoffset:-10}}
+
+/* Mouvement réduit : aucune animation ni transition */
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
