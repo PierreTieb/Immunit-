@@ -23,3 +23,13 @@ const CAS=[
  {art:'lb4',ok:'Neutralisation des bactéries par les anticorps',good:"Les anticorps se couplent aux antigènes exposés sur les bactéries pour les neutraliser et donc empêcher leur multiplication et leur propagation. C’est ce qu’on appelle le complexe anticorps-antigène.",ko:"Ce n’est pas l’étape suivante ; il faut d’abord que les anticorps s’associent aux antigènes des bactéries."},
  {art:'lb5',ok:'Phagocytose du complexe anticorps-antigène',good:"Le phagocyte vient ingérer le complexe anticorps-antigène afin de détruire les bactéries. Les anticorps non détruits seront expulsés et réutilisés pour s’associer à une autre bactérie. Bravo, tu as réussi à trouver l’ensemble des étapes pour éliminer une bactérie. Feyriel est maintenant guérie !",ko:"Ce n’est pas l’étape suivante, il faut maintenant éliminer le complexe anticorps-antigène."}]}
 ];
+
+/* Niveaux : f = part du score parfait (total des meilleurs scores des cas) à atteindre */
+const NIVEAUX=[
+{nom:'Globule blanc débutant',f:0},
+{nom:'Phagocyte appliqué',f:.15},
+{nom:'Lymphocyte T entraîné',f:.35},
+{nom:'Lymphocyte B expert',f:.6},
+{nom:'Anticorps d’élite',f:.85},
+{nom:'Prix Nobel de l’immunité',f:1}
+];
